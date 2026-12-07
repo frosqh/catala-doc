@@ -129,7 +129,7 @@ let rec collect_law_structure ctx (item : Ast.law_structure) : raw_item list =
     let level = heading.law_heading_precedence + 1 in
     Raw_heading { level; title; end_line = valid_end_line pos }
     :: List.concat_map (collect_law_structure ctx) children
-  | Ast.CodeBlock (_, (code_str, source_pos), is_metadata) ->
+  | Ast.CodeBlock { source = code_str, source_pos; is_metadata; _ } ->
     let code =
       extract_raw_code_block ~source_lines:ctx.source_lines ~fallback:code_str
         source_pos
@@ -191,7 +191,7 @@ let compute_is_test_only (items : Ast.law_structure list) =
   in
   let rec visit acc = function
     | Ast.LawHeading (_, children) -> List.fold_left visit acc children
-    | Ast.CodeBlock (code_items, _, _) ->
+    | Ast.CodeBlock { code = code_items; _ } ->
       List.fold_left step_item acc code_items
     | Ast.LawText _ | Ast.LawInclude _ | Ast.ModuleDef _ | Ast.ModuleUse _ ->
       acc
@@ -236,7 +236,7 @@ let extract ~index ?on_broken_link ?src_file (file_path : string) : extracted =
     match program.program_module with
     | Some (m : Ast.program_module) ->
       let name, _ = m.module_name in
-      Some name, m.module_external
+      Some name, m.module_is_external
     | None -> None, false
   in
   let usages =
