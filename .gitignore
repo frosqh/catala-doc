@@ -1,0 +1,11 @@
+_build/
+_opam/
+dune-workspace*
+result
+*.install
+
+.ninja_*
+build.ninja
+.catala-doc-manifest
+
+.vscode/
