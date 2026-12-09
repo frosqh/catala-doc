@@ -246,7 +246,7 @@ let pp_ninja_rules ppf ~cache_dir ~catala_doc_exe ~config_args =
   Format.fprintf ppf "doc_args = %s\n\n" quoted_args;
   Format.fprintf ppf
     "rule doc_index\n\
-    \  command = $catala_doc index $doc_args --out-file $out\n\
+    \  command = $catala_doc index $doc_args --out-file $out_file\n\
     \  restat = 1\n\
     \  description = [DOC] Indexing sources\n\n";
   Format.fprintf ppf
@@ -256,7 +256,7 @@ let pp_ninja_rules ppf ~cache_dir ~catala_doc_exe ~config_args =
     \  description = [DOC] Parsing $desc\n\n";
   Format.fprintf ppf
     "rule doc_merge\n\
-    \  command = $catala_doc merge --meta-list $meta_list --out-file $out\n\
+    \  command = $catala_doc merge --meta-list $meta_list --out-file $out_file\n\
     \  restat = 1\n\
     \  description = [DOC] Merging modules & backlinks\n\n";
   Format.fprintf ppf
@@ -266,7 +266,7 @@ let pp_ninja_rules ppf ~cache_dir ~catala_doc_exe ~config_args =
     \  description = [DOC] Emitting $desc\n\n";
   Format.fprintf ppf
     "rule doc_asset\n\
-    \  command = $catala_doc copy $in $out\n\
+    \  command = $catala_doc copy $src $dst\n\
     \  description = [DOC] Copying $in\n\n"
 
 let write_lines_file path lines =
@@ -351,7 +351,6 @@ let generate
   let index_bin = File.(cache_dir / "index.bin") in
   let globals_bin = File.(cache_dir / "globals.bin") in
   let doc_entries = make_doc_entries ~cache_dir docs in
-  (* Invalidate cached .pageinfo markers whose emitted output was deleted. *)
   List.iter
     (fun e ->
       if Stages.pageinfo_is_stale ~dest:e.dest e.pi then
@@ -370,8 +369,9 @@ let generate
     :: opt_file_dep ~src_dir:cfg.src_dir effective_glossary
     @ resolve_git_deps ~src_dir:cfg.src_dir
   in
-  Format.fprintf ppf "build %s: doc_index %s\n\n" (ninja_escape index_bin)
+  Format.fprintf ppf "build %s: doc_index %s\n" (ninja_escape index_bin)
     (ninja_paths index_deps);
+  Format.fprintf ppf "  out_file = %s\n\n" (ninja_quote_var index_bin);
   let batches = partition_batches ~size:batch_size doc_entries in
   pp_batch_edges ppf ~cache_dir ~prefix:"parse" ~rule:"doc_parse"
     ~var_name:"index" ~var_val:index_bin
@@ -383,7 +383,8 @@ let generate
     batches;
   Format.fprintf ppf "build %s: doc_merge %s\n" (ninja_escape globals_bin)
     (ninja_paths (meta_list_path :: meta_files));
-  Format.fprintf ppf "  meta_list = %s\n\n" (ninja_quote_var meta_list_path);
+  Format.fprintf ppf "  meta_list = %s\n" (ninja_quote_var meta_list_path);
+  Format.fprintf ppf "  out_file = %s\n\n" (ninja_quote_var globals_bin);
   pp_batch_edges ppf ~cache_dir ~prefix:"emit" ~rule:"doc_emit"
     ~var_name:"globals" ~var_val:globals_bin
     ~extra_implicit:
@@ -396,6 +397,8 @@ let generate
   List.iter
     (fun (src, dest, _) ->
       Format.fprintf ppf "build %s: doc_asset %s\n" (ninja_escape dest)
-        (ninja_escape src))
+        (ninja_escape src);
+      Format.fprintf ppf "  src = %s\n" (ninja_quote_var src);
+      Format.fprintf ppf "  dst = %s\n\n" (ninja_quote_var dest))
     assets;
   Format.pp_print_flush ppf ()
