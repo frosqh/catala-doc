@@ -354,7 +354,7 @@ let generate
   (* Invalidate cached .pageinfo markers whose emitted output was deleted. *)
   List.iter
     (fun e ->
-      if (not (Sys.file_exists e.dest)) && Stages.pageinfo_has_output e.pi then
+      if Stages.pageinfo_is_stale ~dest:e.dest e.pi then
         try Sys.remove e.pi with Sys_error _ -> ())
     doc_entries;
   let meta_files = List.map (fun e -> e.meta) doc_entries in

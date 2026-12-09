@@ -178,8 +178,10 @@ let write_plan ~cache_dir ~pageinfo_files ~asset_rel_paths =
     File.(cache_dir / "plan.bin")
     { pageinfo_files; asset_rel_paths }
 
-let pageinfo_has_output pi_path =
+let pageinfo_is_stale ~dest pi_path =
   Sys.file_exists pi_path
   &&
-    try Option.is_some (Pageinfo_cache.read pi_path)
-    with Failure _ | Sys_error _ -> false
+  match Pageinfo_cache.read_opt pi_path with
+  | None -> true
+  | Some None -> false
+  | Some (Some _) -> not (Sys.file_exists dest)

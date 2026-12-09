@@ -48,6 +48,6 @@ val write_plan :
   unit
 (** Writes [plan.bin] into [cache_dir] for Stage 4 ({!run_finalize}). *)
 
-val pageinfo_has_output : string -> bool
-(** Returns [true] if [pi_path] exists and represents a non-skipped emitted
-    page. *)
+val pageinfo_is_stale : dest:string -> string -> bool
+(** Returns [true] if [pi_path] exists and is outdated, corrupted, or references
+    a missing [dest] file. *)

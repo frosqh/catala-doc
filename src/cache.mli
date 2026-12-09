@@ -41,4 +41,5 @@ end) : sig
   val write : string -> S.t -> unit
   val write_if_changed : string -> S.t -> unit
   val read : string -> S.t
+  val read_opt : string -> S.t option
 end

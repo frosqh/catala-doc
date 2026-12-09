@@ -99,34 +99,44 @@ struct
   let write_if_changed (path : string) (v : S.t) : unit =
     write_bytes_if_changed ~bin:true path (encode v)
 
-  let read (path : string) : S.t =
+  let read_result (path : string) =
     let expected = magic () in
-    let ic =
-      try open_in_bin path
-      with Sys_error msg ->
-        Message.error "Cannot read catala-doc cache file %s: %s" path msg
-    in
-    Fun.protect
-      ~finally:(fun () -> close_in_noerr ic)
-      (fun () ->
-        let mlen = String.length expected in
-        let hdr =
-          try really_input_string ic mlen
-          with End_of_file ->
-            Message.error
-              "Truncated or invalid catala-doc cache file (%s): %s (try \
-               removing _build/catala-doc)"
-              S.tag path
-        in
-        if hdr <> expected then
-          Message.error
-            "Outdated or incompatible catala-doc cache file (%s): %s (try \
-             removing _build/catala-doc)"
-            S.tag path;
-        try (Marshal.from_channel ic : S.t)
-        with End_of_file | Failure _ ->
-          Message.error
-            "Corrupted catala-doc cache file (%s): %s (try removing \
-             _build/catala-doc)"
-            S.tag path)
+    match open_in_bin path with
+    | exception Sys_error msg -> Error (`Open msg)
+    | ic ->
+      Fun.protect
+        ~finally:(fun () -> close_in_noerr ic)
+        (fun () ->
+          let mlen = String.length expected in
+          match really_input_string ic mlen with
+          | exception End_of_file -> Error `Truncated
+          | hdr -> (
+            if hdr <> expected then Error `Outdated
+            else
+              try Ok (Marshal.from_channel ic : S.t)
+              with End_of_file | Failure _ -> Error `Corrupted))
+
+  let read_opt (path : string) : S.t option =
+    match read_result path with Ok v -> Some v | Error _ -> None
+
+  let read (path : string) : S.t =
+    match read_result path with
+    | Ok v -> v
+    | Error (`Open msg) ->
+      Message.error "Cannot read catala-doc cache file %s: %s" path msg
+    | Error `Truncated ->
+      Message.error
+        "Truncated or invalid catala-doc cache file (%s): %s (try removing \
+         _build/catala-doc)"
+        S.tag path
+    | Error `Outdated ->
+      Message.error
+        "Outdated or incompatible catala-doc cache file (%s): %s (try removing \
+         _build/catala-doc)"
+        S.tag path
+    | Error `Corrupted ->
+      Message.error
+        "Corrupted catala-doc cache file (%s): %s (try removing \
+         _build/catala-doc)"
+        S.tag path
 end
